@@ -974,7 +974,7 @@ class ClassIdNumbering {
 /// extends or implements the class. In a chain of interfaces with consecutive
 /// IDs, each class therefore passes just one range to its parent.
 Map<Class, List<Range>> computeConcreteClassIdRanges(
-  Iterable<Class> classes, {
+  List<Class> dfsOrder, {
   required Map<Class, List<Range>> subclassRanges,
   required Map<Class, List<Class>> subclasses,
   required Map<Class, List<Class>> implementors,
@@ -986,19 +986,28 @@ Map<Class, List<Range>> computeConcreteClassIdRanges(
     if (cached != null) return cached;
 
     final bounds = subclassRanges[cls] ?? const <Range>[];
+    bool isCovered(Range range) {
+      for (final bound in bounds) {
+        if (bound.containsRange(range)) return true;
+      }
+      return false;
+    }
+
     final ranges = <Range>[
       ...bounds,
       // A subclass can introduce implementors outside our own subclass ranges.
       for (final child in subclasses[cls] ?? const <Class>[])
         for (final range in rangesFor(child))
-          if (!bounds.any((bound) => bound.containsRange(range))) range,
+          if (!isCovered(range)) range,
       for (final child in implementors[cls] ?? const <Class>[])
         ...rangesFor(child),
     ]..normalize();
     return result[cls] = ranges;
   }
 
-  for (final cls in classes) {
+  // Visit subclasses before their superclasses. Implementors can occur
+  // anywhere in DFS order, so rangesFor can still compute them on demand.
+  for (final cls in dfsOrder.reversed) {
     rangesFor(cls);
   }
   return result;
