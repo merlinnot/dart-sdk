@@ -88,7 +88,13 @@ class PluginManagerFromDiskTest extends PluginTestSupport {
     await withPlugin(
       test: (pluginPath) async {
         var root = _newContextRoot(path.join(pluginPath, 'project'));
-        var filePath = path.join(root.root.path, 'main.dart');
+        var secondRoot = _newContextRoot(path.join(pluginPath, 'other'));
+        var analysisRoot = path.join(root.root.path, 'lib');
+        var analysisRoots = AnalysisSetAnalysisRootsParams([
+          analysisRoot,
+          secondRoot.root.path,
+        ], []);
+        var filePath = path.join(analysisRoot, 'main.dart');
         var overlay = AnalysisUpdateContentParams({
           filePath: AddContentOverlay('void main() {}'),
         });
@@ -97,6 +103,7 @@ class PluginManagerFromDiskTest extends PluginTestSupport {
             'test': PluginConfiguration(true, {'test_rule': 'warning'}),
           },
         });
+        manager.setAnalysisSetAnalysisRootsParams(analysisRoots);
         manager.setAnalysisUpdateContentParams(overlay);
         try {
           await manager.addPluginToContextRoot(
@@ -108,7 +115,6 @@ class PluginManagerFromDiskTest extends PluginTestSupport {
           var isolate = manager.pluginIsolates.single;
           expect(isolate.exception, isNull);
 
-          var secondRoot = _newContextRoot(path.join(pluginPath, 'other'));
           var updatedConfigurations = AnalysisSetConfigurationsParams({
             secondRoot.root.path: {'test': PluginConfiguration(false, {})},
           });
@@ -134,13 +140,10 @@ class PluginManagerFromDiskTest extends PluginTestSupport {
           _expectPluginRequestsInOrder(log, [
             configurations,
             AnalysisSetContextRootsParams([firstContext]),
-            AnalysisSetAnalysisRootsParams([firstContext.root], []),
+            AnalysisSetAnalysisRootsParams([analysisRoot], []),
             overlay,
             AnalysisSetContextRootsParams([firstContext, secondContext]),
-            AnalysisSetAnalysisRootsParams([
-              firstContext.root,
-              secondContext.root,
-            ], []),
+            analysisRoots,
             updatedConfigurations,
           ]);
         } finally {

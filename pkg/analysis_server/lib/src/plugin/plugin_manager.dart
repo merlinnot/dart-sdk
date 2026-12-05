@@ -214,6 +214,7 @@ class PluginManager {
     }
     var pluginIsolate = _pluginMap[path];
     if (pluginIsolate != null) {
+      // Preserve the update order for running plugins by sending roots first.
       pluginIsolate.addContextRoot(contextRoot);
       if (configurations != null) {
         pluginIsolate.sendRequest(configurations);
